@@ -6,8 +6,10 @@ load_dotenv()
 
 @dataclass(frozen=True)
 class Settings:
-    supabase_url: str = os.getenv("SUPABASE_URL", "")
+    supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/").removesuffix("/rest/v1")
     supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
+    app_username: str = os.getenv("APP_USERNAME", "thesis")
+    app_password: str = os.getenv("APP_PASSWORD", "")
     model_path: str = os.getenv("MODEL_PATH", "artifacts/model.joblib")
     model_kind: str = os.getenv("MODEL_KIND", "joblib")
     image_bucket: str = os.getenv("IMAGE_BUCKET", "patient-images")
