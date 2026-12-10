@@ -1,0 +1,10 @@
+streamlit>=1.40,<2
+supabase>=2.10,<3
+python-dotenv>=1.0,<2
+Pillow>=10,<12
+numpy>=1.26,<3
+joblib>=1.4,<2
+# Install only the runtime matching the recovered model:
+# torch>=2.2,<3
+# tensorflow>=2.16,<3
+# onnxruntime>=1.18,<2
