@@ -10,6 +10,7 @@ class Settings:
     supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
     app_username: str = os.getenv("APP_USERNAME", "thesis")
     app_password: str = os.getenv("APP_PASSWORD", "")
+    v4_model_path: str = os.getenv("V4_MODEL_PATH", "artifacts/metastasis_classifier_v4.pth")
     model_path: str = os.getenv("MODEL_PATH", "artifacts/model.joblib")
     model_kind: str = os.getenv("MODEL_KIND", "joblib")
     image_bucket: str = os.getenv("IMAGE_BUCKET", "patient-images")

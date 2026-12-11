@@ -5,4 +5,6 @@ __pycache__/
 *.pyc
 artifacts/*
 !artifacts/.gitkeep
+!artifacts/metastasis_classifier_v4.pth
+verification_local.json
 uploads/

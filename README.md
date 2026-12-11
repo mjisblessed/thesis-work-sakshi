@@ -1,10 +1,10 @@
 # OSCC image inference app
 
-Streamlit starter app for a single private login, image preview, and eventual local inference.
+Streamlit app for a single private login and CPU inference with the recovered ResNet18 v4 classifier.
 
 ## Current status
 
-The parent project currently contains analysis data and scripts, but no serialized image model (`.joblib`, `.pkl`, `.pt`, `.keras`, `.onnx`, etc.) or image preprocessing code. The app can authenticate and preview images now. It will not make a clinical prediction until the original model and preprocessing are recovered.
+The recovered checkpoint is bundled at `artifacts/metastasis_classifier_v4.pth`. It comes from `kk-final-analysis/analysis_code/models_v4`, matches SHA-256 `093d3fc6df3bfeb862759e304a492b60ef731ad5376b9a05c7c69233fcb47730`, and is loaded with `weights_only=True` and strict architecture matching. No training or pretrained-weight download happens on startup.
 
 ## Setup
 
@@ -24,12 +24,10 @@ SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 SUPABASE_ANON_KEY=your-anon-key
 APP_USERNAME=thesis
 APP_PASSWORD=choose-a-private-password
-MODEL_PATH=artifacts/model.joblib
-MODEL_KIND=joblib
-CLASS_LABELS=Non-Metastatic,Metastatic
+V4_MODEL_PATH=artifacts/metastasis_classifier_v4.pth
 ```
 
-The app uses one password from secrets. There is no account creation or email verification. The password must never be committed. Image saving to Supabase is deferred until the original model and a suitable per-user storage authorization flow are configured. In Supabase, create a **private** Storage bucket named `patient-images` for that later step.
+The app uses one password from secrets. There is no account creation or email verification. The password must never be committed. Images are processed in memory; saving to Supabase remains deferred until a suitable storage authorization flow is configured.
 
 ## Deploy with GitHub and Streamlit Community Cloud
 
@@ -43,10 +41,26 @@ APP_USERNAME = "thesis"
 APP_PASSWORD = "your-private-password"
 ```
 
-Set `APP_PASSWORD` to the password you chose in the Streamlit Secrets editor. Do not paste `.env` into GitHub or upload patient data for the initial smoke test. The deployed app allows single-account sign-in and image preview; prediction and image storage remain unavailable until the model and authorization flow are integrated.
+Set `APP_PASSWORD` to the password you chose in the Streamlit Secrets editor. Do not paste `.env` into GitHub. Use Python 3.13 for consistency with local verification. The committed model file is required in deployment. Old `MODEL_PATH`, `MODEL_KIND`, and `CLASS_LABELS` settings are ignored by the v4 runtime; labels are fixed to the training order. CPU-only PyTorch wheels are pinned in requirements.
 
 ## Model contract
 
-Place the approved serialized model under `artifacts/` and set `MODEL_KIND` to `joblib`, `torch`, `keras`, or `onnx`. The adapter currently expects a model with `predict_proba` (or `predict` for binary output) that accepts a batch of RGB image arrays. Update `model_runtime.py` to match the original training preprocessing once that code/artifact is recovered.
+Architecture: torchvision ResNet18, Dropout(0.4), Linear(512, 2). Label 0 is Non-Metastatic; label 1 is Metastatic. Inputs are H&E microscopy tissue patches, not IHC images or patient photographs. The app cannot reliably detect an out-of-domain image.
+
+Full-image preprocessing follows `pipeline_v4.py`: a 224px grid with 200px stride; grayscale tissue fraction >= 0.5 using values strictly between 30 and 220; standard deviation > 15; at most 12 patches. A local random seed of 42 makes selection repeatable per image (the original training script used a global seed across images). OpenCV JPEG encoding preserves the original patch creation step. RGB patches use ImageNet normalization. Existing 224px patch uploads are not recompressed.
+
+Full-image results average patch softmax scores. This aggregation is newly introduced for the app and has not been independently validated. Scores are not calibrated patient-level disease probabilities. Historical patch tests are not clinical validation: the original script split patches rather than patients, so training/evaluation leakage is possible.
+
+## Local verification
+
+```powershell
+python verify_v4.py "D:\Victus\sakshi-thesis-images\kk-final-analysis"
+```
+
+This read-only check loads the checkpoint, tests 20 saved patches per class and three original images per class, verifies pixel-level preprocessing parity with the isolated original extraction function, checks repeated results, and rejects blank/undersized inputs. It does not retrain, write images, or upload patient data. Results are printed without patient filenames.
+
+Verified locally on 2026-12-11: 40/40 sampled historical patches matched folder labels (20 per class); 6/6 sampled full H&E images matched folder labels (3 per class). All six had exact pixel-level preprocessing parity, 12 accepted patches, and repeatable predictions. Blank and undersized images were rejected. These samples may have been used in training and are smoke tests, not held-out performance estimates. CPU-only Linux wheels for Python 3.13 were confirmed available.
+
+The Streamlit AppTest integration check also passed: incorrect login rejection, successful login, an in-memory upload, actual v4 prediction/display, clearing results when the upload is removed, and sign-out. Run `python verify_app.py <local-H&E-patch.jpg>` from this directory to repeat it. No remote services are used by that test.
 
 This is a research prototype, not a diagnostic device. It should not be used for clinical decisions without validation, governance, and appropriate review.
